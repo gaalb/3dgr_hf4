@@ -1,0 +1,176 @@
+import org.w3c.dom.HTMLCanvasElement
+import org.khronos.webgl.WebGLRenderingContext as GL
+import vision.gears.webglmath.UniformProvider
+import vision.gears.webglmath.Vec3
+import kotlin.js.Date
+import kotlin.math.*
+
+class Scene(
+	val gl: WebGL2RenderingContext
+) : UniformProvider("scene") {
+	lateinit var defaultFramebuffer: DefaultFramebuffer
+	// Skybox
+	val vsQuad = Shader(gl, GL.VERTEX_SHADER, "quad-vs.glsl")
+	val fsBackground = Shader(gl, GL.FRAGMENT_SHADER, "background-fs.glsl")
+	val quadGeometry = TexturedQuadGeometry(gl)
+	val backgroundProgram = Program(gl, vsQuad, fsBackground)
+	val backgroundMaterial = Material(backgroundProgram)
+	val skyCubeTexture = TextureCube(
+		gl,
+		"media/skycube/px.png", "media/skycube/nx.png",
+		"media/skycube/py.png", "media/skycube/ny.png",
+		"media/skycube/pz.png", "media/skycube/nz.png"
+	)
+	init {
+		backgroundMaterial["envTexture"]?.set(skyCubeTexture)
+	}
+	val backgroundMesh = Mesh(backgroundMaterial, quadGeometry)
+
+	val fsmaxBlinn = Shader(gl, GL.FRAGMENT_SHADER, "phong-spotlight-fs.glsl")
+	val vsTransform = Shader(gl, GL.VERTEX_SHADER, "transform-vs.glsl")
+	val gameObjectProgram = Program(gl, vsTransform, fsmaxBlinn)
+	val gameObjects = ArrayList<GameObject>()
+
+	// Slowpoke
+	val slowpokeTexture = Texture2D(gl, "media/slowpoke/YadonDh.png")
+	val slowpokeEyeTexture = Texture2D(gl, "media/slowpoke/YadonEyeDh.png")
+	val slowpokeMaterial = Material(gameObjectProgram).apply {
+		this["kd"]?.set(Vec3(0.8f, 0.8f, 0.8f))
+		this["ks"]?.set(Vec3(0.2f, 0.2f, 0.2f))
+		this["shininess"]?.set(20f)
+		this["diffuseTexture"]?.set(slowpokeTexture)
+	}
+	val slowpokeEyeMaterial = Material(gameObjectProgram).apply {
+		this["kd"]?.set(Vec3(0.8f, 0.8f, 0.8f))
+		this["ks"]?.set(Vec3(0.2f, 0.2f, 0.2f))
+		this["shininess"]?.set(20f)
+		this["diffuseTexture"]?.set(slowpokeEyeTexture)
+	}
+	val jsonLoader = JsonLoader()
+	val slowpokeGeometries = jsonLoader.loadGeometries(
+		gl,
+		"media/slowpoke/slowpoke.json"
+	)
+	val slowpokeMeshes = arrayOf(
+		Mesh(slowpokeMaterial, slowpokeGeometries[0]),
+		Mesh(slowpokeEyeMaterial, slowpokeGeometries[1])
+	)
+	val slowpoke = GameObject(*slowpokeMeshes).apply {
+		position.set(10f, 5f)
+		gameObjects += this
+	}
+
+	//chevy
+	val rearAxle = 11f
+	val frontAxle = 14f
+	val wheelFromCenter = 7f
+	val axleHeight = 3f
+	val carScale = 0.4f
+	val carTexture = Texture2D(gl, "media/chevy/chevy.png")
+	val carMaterial = Material(gameObjectProgram).apply {
+		this["kd"]?.set(Vec3(0.8f, 0.8f, 0.8f))
+		this["ks"]?.set(Vec3(0.2f, 0.2f, 0.2f))
+		this["shininess"]?.set(20f)
+		this["diffuseTexture"]?.set(carTexture)
+	}
+	val chassisGeometry = jsonLoader.loadGeometries(gl,"media/chevy/chassis.json")[0]
+	val wheelGeometry = jsonLoader.loadGeometries(gl,"media/chevy/wheel.json")[0]
+	val chassis = GameObject(Mesh(carMaterial, chassisGeometry)).apply {
+		scale.set(carScale, carScale, carScale)
+		position.set(-10f, 8f, -1f)
+		gameObjects += this
+	}
+	val frontRight = GameObject(Mesh(carMaterial, wheelGeometry)).apply {
+		position.set(wheelFromCenter, -axleHeight, frontAxle)
+		parent = chassis
+		gameObjects += this
+	}
+	val frontLeft = GameObject(Mesh(carMaterial, wheelGeometry)).apply {
+		position.set(-wheelFromCenter, -axleHeight, frontAxle)
+		parent = chassis
+		gameObjects += this
+	}
+	val backRight = GameObject(Mesh(carMaterial, wheelGeometry)).apply {
+		position.set(wheelFromCenter, -axleHeight, -rearAxle)
+		parent = chassis
+		gameObjects += this
+	}
+	val backLeft = GameObject(Mesh(carMaterial, wheelGeometry)).apply {
+		position.set(-wheelFromCenter, -axleHeight, -rearAxle)
+		parent = chassis
+		gameObjects += this
+	}
+
+	//PLANE
+	val planeTexture = Texture2D(gl, "media/sphere/sphere.jpg")
+	val planeMaterial = Material(gameObjectProgram).apply {
+		this["kd"]?.set(Vec3(0.9f, 0.9f, 0.9f))
+		this["ks"]?.set(Vec3(0.1f, 0.1f, 0.1f))
+		this["shininess"]?.set(8f)
+		this["diffuseTexture"]?.set(planeTexture)
+	}
+	val planeGeometry = TexturedQuadGeometry(gl)
+	val planeMesh = Mesh(planeMaterial, planeGeometry)
+	val plane = GameObject(planeMesh).apply {
+		scale.set(50f, 50f, 1f)
+		position.set(0f, -5f, 0f)
+		pitch = -PI.toFloat() / 2f
+		gameObjects += this
+	}
+
+	//LIGHT
+	val radius = 50f
+	val height = 7.5f
+	val angularSpeed = 0.5f
+	val light = Spotlight().apply {
+		position.set(radius, 10f, 0f)
+		direction.set(-2f, 0f, 0f).normalize()
+		powerDensity.set(2000f, 2000f, 2000f)
+	}
+
+	// CAMERA
+	val camera = PerspectiveCamera(*Program.all).apply {
+		position.set(0.0f, 20.0f, 30.0f)
+		pitch = -0.4f
+	}
+
+	val timeAtFirstFrame = Date().getTime()
+	var timeAtLastFrame = timeAtFirstFrame
+
+	init {
+		gl.enable(GL.DEPTH_TEST)
+		addComponentsAndGatherUniforms(*Program.all)
+	}
+
+
+	fun resize(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
+		gl.viewport(0, 0, canvas.width, canvas.height)
+		camera.setAspectRatio(canvas.width.toFloat() / canvas.height.toFloat())
+		defaultFramebuffer = DefaultFramebuffer(canvas.width, canvas.height)
+		//LABTODO: create and bind framebuffer resources
+	}
+
+	fun update(gl: WebGL2RenderingContext, keysPressed: Set<String>) {
+
+		val timeAtThisFrame = Date().getTime()
+		val dt = (timeAtThisFrame - timeAtLastFrame).toFloat() / 1000.0f
+		val t = (timeAtThisFrame - timeAtFirstFrame).toFloat() / 1000.0f
+		timeAtLastFrame = timeAtThisFrame
+
+		camera.move(dt, keysPressed)
+
+		// clear the screen
+		gl.clearColor(0.3f, 0.0f, 0.3f, 1.0f)
+		gl.clearDepth(1.0f)
+		gl.clear(GL.COLOR_BUFFER_BIT or GL.DEPTH_BUFFER_BIT)
+
+		val lx = radius * cos(angularSpeed * t)
+		val lz = radius * sin(angularSpeed * t)
+		light.position.set(lx, height, lz)
+		light.direction.set((Vec3(0f, height, 0f) - light.position).normalize())
+
+		backgroundMesh.draw(camera)
+		gameObjects.forEach { it.update() }
+		gameObjects.forEach { it.draw( camera, light ) }
+	}
+}
