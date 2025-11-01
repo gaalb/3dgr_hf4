@@ -2,18 +2,24 @@ import org.khronos.webgl.WebGLRenderingContext as GL
 import org.khronos.webgl.Float32Array
 import org.khronos.webgl.Uint16Array
 import vision.gears.webglmath.Geometry
+import vision.gears.webglmath.Vec2
 
-class TexturedQuadGeometry(val gl : WebGL2RenderingContext) : Geometry() {
+class TexturedQuadGeometry(
+  val gl : WebGL2RenderingContext,
+  val bottomLeft: Vec2 = Vec2(-1.0f, -1.0f),
+  val topRight: Vec2 = Vec2( 1.0f,  1.0f),
+  val z: Float = 0.5f
+  ) : Geometry() {
    
   val vertexBuffer = gl.createBuffer()
   init{
     gl.bindBuffer(GL.ARRAY_BUFFER, vertexBuffer)
     gl.bufferData(GL.ARRAY_BUFFER,
       Float32Array( arrayOf<Float>(
-        -1.0f, -1.0f, 0.5f,
-        -1.0f,  1.0f, 0.5f,
-         1.0f, -1.0f, 0.5f,
-         1.0f,  1.0f, 0.5f
+         bottomLeft.x, bottomLeft.y, z,
+         bottomLeft.x, topRight.y,   z,
+         topRight.x,  bottomLeft.y, z,
+         topRight.x,  topRight.y,   z
       )),
       GL.STATIC_DRAW)
   }

@@ -11,6 +11,5 @@ uniform struct {
 void main(void) {
   texCoord = vertexTexCoord;
   gl_Position = vertexPosition;
-  gl_Position.z = 0.99999;
   rayDir = vertexPosition * camera.rayDirMatrix;
 }

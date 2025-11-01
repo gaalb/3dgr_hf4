@@ -1,7 +1,6 @@
 import org.w3c.dom.HTMLCanvasElement
 import org.khronos.webgl.WebGLRenderingContext as GL
-import vision.gears.webglmath.UniformProvider
-import vision.gears.webglmath.Vec3
+import vision.gears.webglmath.*
 import kotlin.js.Date
 import kotlin.math.*
 
@@ -12,7 +11,7 @@ class Scene(
 	// Skybox
 	val vsQuad = Shader(gl, GL.VERTEX_SHADER, "quad-vs.glsl")
 	val fsBackground = Shader(gl, GL.FRAGMENT_SHADER, "background-fs.glsl")
-	val quadGeometry = TexturedQuadGeometry(gl)
+	val quadGeometry = TexturedQuadGeometry(gl, z = 0.99999f)
 	val backgroundProgram = Program(gl, vsQuad, fsBackground)
 	val backgroundMaterial = Material(backgroundProgram)
 	val skyCubeTexture = TextureCube(
@@ -36,14 +35,14 @@ class Scene(
 	val slowpokeEyeTexture = Texture2D(gl, "media/slowpoke/YadonEyeDh.png")
 	val slowpokeMaterial = Material(gameObjectProgram).apply {
 		this["kd"]?.set(Vec3(0.8f, 0.8f, 0.8f))
-		this["ks"]?.set(Vec3(0.2f, 0.2f, 0.2f))
-		this["shininess"]?.set(20f)
+		this["ks"]?.set(Vec3(0.3f, 0.3f, 0.3f))
+		this["shininess"]?.set(30f)
 		this["diffuseTexture"]?.set(slowpokeTexture)
 	}
 	val slowpokeEyeMaterial = Material(gameObjectProgram).apply {
 		this["kd"]?.set(Vec3(0.8f, 0.8f, 0.8f))
-		this["ks"]?.set(Vec3(0.2f, 0.2f, 0.2f))
-		this["shininess"]?.set(20f)
+		this["ks"]?.set(Vec3(0.3f, 0.3f, 0.3f))
+		this["shininess"]?.set(30f)
 		this["diffuseTexture"]?.set(slowpokeEyeTexture)
 	}
 	val jsonLoader = JsonLoader()
@@ -69,8 +68,8 @@ class Scene(
 	val carTexture = Texture2D(gl, "media/chevy/chevy.png")
 	val carMaterial = Material(gameObjectProgram).apply {
 		this["kd"]?.set(Vec3(0.8f, 0.8f, 0.8f))
-		this["ks"]?.set(Vec3(0.2f, 0.2f, 0.2f))
-		this["shininess"]?.set(20f)
+		this["ks"]?.set(Vec3(0.3f, 0.3f, 0.3f))
+		this["shininess"]?.set(30f)
 		this["diffuseTexture"]?.set(carTexture)
 	}
 	val chassisGeometry = jsonLoader.loadGeometries(gl,"media/chevy/chassis.json")[0]
@@ -132,7 +131,7 @@ class Scene(
 	}
 	val reflectionCamera = PerspectiveCamera(*Program.all)
 
-	fun updateReflectionCamera() {
+	fun updateReflectionCamera(camera: PerspectiveCamera) {
 		val y0 = plane.position.y
 		reflectionCamera.position.set(camera.position.x, 2f*y0 - camera.position.y, camera.position.z)
 		reflectionCamera.yaw   = camera.yaw
@@ -144,6 +143,63 @@ class Scene(
 		reflectionCamera.farPlane  = camera.farPlane
 		reflectionCamera.update()
 	}
+
+	fun setMirrorTexture(camera: PerspectiveCamera) {
+		updateReflectionCamera(camera)
+		mirrorFramebuffer.bind(gl)
+		gl.clearColor(0.0f, 0.0f, 0.0f, 1.0f)
+		gl.clearDepth(1.0f)
+		gl.clear(GL.COLOR_BUFFER_BIT or GL.DEPTH_BUFFER_BIT)
+		gl.disable(GL.DEPTH_TEST)
+		backgroundMesh.draw(reflectionCamera)
+		gl.enable(GL.DEPTH_TEST)
+		gameObjects.forEach { it.update() }
+		gameObjects.forEach {
+			if (it != plane) {
+				it.draw( reflectionCamera, light )
+			}
+		}
+		defaultFramebuffer.bind(gl)
+	}
+
+	// Rearview
+	lateinit var rearViewFramebuffer: Framebuffer
+	val rearViewGeometry = TexturedQuadGeometry(gl, Vec2(-0.25f, 0.5f), Vec2(0.25f, 1f), 0.00001f)
+	val fsRearView = Shader(gl, GL.FRAGMENT_SHADER, "rearview-fs.glsl")
+	val rearViewProgram = Program(gl, vsQuad, fsRearView)
+	val rearViewMaterial = Material(rearViewProgram)
+	val rearViewMesh = Mesh(rearViewMaterial, rearViewGeometry)
+	val rearViewCamera = PerspectiveCamera(*Program.all)
+
+	fun updateRearViewCamera(camera: PerspectiveCamera) {
+		rearViewCamera.position.set(camera.position)
+		rearViewCamera.yaw   = camera.yaw + PI.toFloat()
+		rearViewCamera.pitch = -camera.pitch
+		rearViewCamera.roll  = camera.roll
+		rearViewCamera.fov = camera.fov
+		rearViewCamera.aspect = camera.aspect
+		rearViewCamera.nearPlane = camera.nearPlane
+		rearViewCamera.farPlane  = camera.farPlane
+		rearViewCamera.update()
+	}
+
+	fun setRearViewTexture(camera: PerspectiveCamera) {
+		updateRearViewCamera(camera)
+		rearViewFramebuffer.bind(gl)
+		gl.clearColor(0.0f, 0.0f, 0.0f, 1.0f)
+		gl.clearDepth(1.0f)
+		gl.clear(GL.COLOR_BUFFER_BIT or GL.DEPTH_BUFFER_BIT)
+		gl.disable(GL.DEPTH_TEST)
+		backgroundMesh.draw(rearViewCamera)
+		gl.enable(GL.DEPTH_TEST)
+		gameObjects.forEach { it.update() }
+		gameObjects.forEach {
+			it.draw( rearViewCamera, light )
+		}
+		defaultFramebuffer.bind(gl)
+	}
+
+
 
 	val timeAtFirstFrame = Date().getTime()
 	var timeAtLastFrame = timeAtFirstFrame
@@ -167,33 +223,22 @@ class Scene(
 			height = canvas.height
 		)
 		planeMaterial["diffuseTexture"]?.set(mirrorFramebuffer.targets[0])
+
+		rearViewCamera.setAspectRatio(canvas.width.toFloat() / canvas.height.toFloat())
+		rearViewFramebuffer = Framebuffer(
+			gl,
+			targetCount = 1,
+			width = canvas.width,
+			height = canvas.height
+		)
+		rearViewMaterial["diffuseTexture"]?.set(rearViewFramebuffer.targets[0])
 	}
 
-	fun mirrorPass() {
-		mirrorFramebuffer.bind(gl)
-		gl.clearColor(0.0f, 0.0f, 0.0f, 1.0f)
-		gl.clearDepth(1.0f)
-		gl.clear(GL.COLOR_BUFFER_BIT or GL.DEPTH_BUFFER_BIT)
-		gl.disable(GL.DEPTH_TEST)
-		backgroundMesh.draw(reflectionCamera)
-		gl.enable(GL.DEPTH_TEST)
-		gameObjects.forEach { it.update() }
-		gameObjects.forEach {
-			if (it != plane) {
-				it.draw( reflectionCamera, light )
-			}
-		}
-	}
-
-	fun mainPass() {
+	fun clearDefaultFrameBuffer() {
 		defaultFramebuffer.bind(gl)
 		gl.clearColor(0.3f, 0.0f, 0.3f, 1.0f)
 		gl.clearDepth(1.0f)
 		gl.clear(GL.COLOR_BUFFER_BIT or GL.DEPTH_BUFFER_BIT)
-
-		backgroundMesh.draw(camera)
-		gameObjects.forEach { it.update() }
-		gameObjects.forEach { it.draw( camera, light ) }
 	}
 
 	fun update(gl: WebGL2RenderingContext, keysPressed: Set<String>) {
@@ -204,15 +249,24 @@ class Scene(
 		timeAtLastFrame = timeAtThisFrame
 
 		camera.move(dt, keysPressed)
-		updateReflectionCamera()
 
 		val lx = radius * cos(angularSpeed * t)
 		val lz = radius * sin(angularSpeed * t)
 		light.position.set(lx, height, lz)
 		light.direction.set((Vec3(0f, height, 0f) - light.position).normalize())
 
-		mirrorPass()
-		mainPass()
+		gameObjects.forEach { it.update() }
+		setMirrorTexture(camera)
+
+		clearDefaultFrameBuffer()
+
+		backgroundMesh.draw(camera)
+		gameObjects.forEach { it.draw( camera, light ) }
+
+		setMirrorTexture(rearViewCamera)
+		setRearViewTexture(camera)
+		rearViewMesh.draw(camera)
+
 
 	}
 }
