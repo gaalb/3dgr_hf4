@@ -26,7 +26,7 @@ class Scene(
 	}
 	val backgroundMesh = Mesh(backgroundMaterial, quadGeometry)
 
-	val fsmaxBlinn = Shader(gl, GL.FRAGMENT_SHADER, "phong-spotlight-fs.glsl")
+	val fsmaxBlinn = Shader(gl, GL.FRAGMENT_SHADER, "max-blinn-fs.glsl")
 	val vsTransform = Shader(gl, GL.VERTEX_SHADER, "transform-vs.glsl")
 	val gameObjectProgram = Program(gl, vsTransform, fsmaxBlinn)
 	val gameObjects = ArrayList<GameObject>()
