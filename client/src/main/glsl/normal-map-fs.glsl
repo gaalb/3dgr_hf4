@@ -19,7 +19,7 @@ uniform struct {
     vec3 direction;
     vec3 powerDensity;
     vec3 ambient;
-} spotlight;
+} lights[8];
 
 uniform struct{
     vec3 kd;
@@ -58,12 +58,15 @@ void main(void) {
     vec3 x = worldPosition.xyz / worldPosition.w;
     vec3 viewDir = normalize(camera.position - x);
 
-    vec3 radianceToEye = spotlight.ambient * texture(material.diffuseTexture, texCoord.xy).rgb;
-    vec3 lightDiff = spotlight.position - x;
-    float d2 = dot(lightDiff, lightDiff);
-    vec3 lightDir = lightDiff / sqrt(d2);
-    float dirFactor = pow(max(dot(-normalize(spotlight.direction), lightDir), 0.0), 2.0);
-    vec3 powerDensity = spotlight.powerDensity / d2 * dirFactor;
-    radianceToEye += shade(powerDensity, n_ws, lightDir, viewDir);
+    vec3 radianceToEye = vec3(0.0);
+    for (int i=0; i<2; ++i) {
+        radianceToEye += lights[i].ambient * texture(material.diffuseTexture, texCoord.xy).rgb;
+        vec3 lightDiff = lights[i].position - x;
+        float d2 = dot(lightDiff, lightDiff);
+        vec3 lightDir = lightDiff / sqrt(d2);
+        float dirFactor = pow(max(dot(-normalize(lights[i].direction), lightDir), 0.0), 3.0);
+        vec3 powerDensity = lights[i].powerDensity / d2 * dirFactor;
+        radianceToEye += shade(powerDensity, n_ws, lightDir, viewDir);
+    }
     fragmentColor = vec4(radianceToEye, 1.0);
 }

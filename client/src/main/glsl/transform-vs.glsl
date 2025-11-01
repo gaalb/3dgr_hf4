@@ -4,7 +4,7 @@ layout(location = 1) in vec4 vertexNormal;
 layout(location = 2) in vec4 vertexTangent;
 layout(location = 3) in vec4 vertexBitangent;
 layout(location = 4) in vec4 vertexTexCoord;
-out vec4 texCoord; // passed to FS
+out vec4 texCoord;
 out vec4 worldPosition;
 out vec4 worldNormal;
 out vec4 worldTangent;

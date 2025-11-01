@@ -39,9 +39,9 @@ vec3 shade(vec3 powerDensity, vec3 normal, vec3 lightDir, vec3 viewDir) {
 }
 
 void main(void) {
-    vec3 normal = normalize(worldNormal.xyz); // n
-    vec3 x = worldPosition.xyz / worldPosition.w; // x
-    vec3 viewDir = normalize(camera.position - x); // v
+    vec3 normal = normalize(worldNormal.xyz);
+    vec3 x = worldPosition.xyz / worldPosition.w;
+    vec3 viewDir = normalize(camera.position - x);
 
     vec3 radianceToEye = vec3(0.0);
     for (int i = 0; i < 1; ++i) {

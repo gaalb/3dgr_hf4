@@ -109,11 +109,16 @@ class Scene(
 	//LIGHT
 	val radius = 50f
 	val height = 7.5f
-	val angularSpeed = 0.5f
-	val light = Spotlight().apply {
-		position.set(radius, 10f, 0f)
-		direction.set(-2f, 0f, 0f).normalize()
-		powerDensity.set(2500f, 2500f, 2500f)
+	val angularSpeed = 1f
+	val lights = Array<Light>(2) { Light(it) }
+	init {
+		lights[0].position.set(radius, 10f, 0f)
+		lights[0].direction.set(-2f, 0f, 0f).normalize()
+		lights[0].powerDensity.set(2500f, 2500f, 2500f)
+		lights[1].position.set(0f, radius, 0f)
+		lights[1].direction.set(0f, -1f, 0f).normalize()
+		lights[1].powerDensity.set(400f, 400f, 400f)
+		lights[1].ambient.set(0.01f, 0.01f, 0.01f)
 	}
 
 	// CAMERA
@@ -130,7 +135,7 @@ class Scene(
 	val planeGeometry = TexturedQuadGeometry(gl)
 	val planeMesh = Mesh(planeMaterial, planeGeometry)
 	val plane = GameObject(planeMesh).apply {
-		scale.set(50f, 50f, 1f)
+		scale.set(100f, 100f, 1f)
 		position.set(0f, -5f, 0f)
 		pitch = -PI.toFloat() / 2f
 		gameObjects += this
@@ -162,7 +167,7 @@ class Scene(
 		gameObjects.forEach { it.update() }
 		gameObjects.forEach {
 			if (it != plane) {
-				it.draw( reflectionCamera, light )
+				it.draw( reflectionCamera, *lights )
 			}
 		}
 		defaultFramebuffer.bind(gl)
@@ -200,7 +205,7 @@ class Scene(
 		gl.enable(GL.DEPTH_TEST)
 		gameObjects.forEach { it.update() }
 		gameObjects.forEach {
-			it.draw( rearViewCamera, light )
+			it.draw( rearViewCamera, *lights )
 		}
 		defaultFramebuffer.bind(gl)
 	}
@@ -258,8 +263,8 @@ class Scene(
 
 		val lx = radius * cos(angularSpeed * t)
 		val lz = radius * sin(angularSpeed * t)
-		light.position.set(lx, height, lz)
-		light.direction.set((Vec3(0f, height, 0f) - light.position).normalize())
+		lights[0].position.set(lx, height, lz)
+		lights[0].direction.set((Vec3(0f, height, 0f) - lights[0].position).normalize())
 
 		gameObjects.forEach { it.update() }
 		setMirrorTexture(camera)
@@ -267,7 +272,7 @@ class Scene(
 		clearDefaultFrameBuffer()
 
 		backgroundMesh.draw(camera)
-		gameObjects.forEach { it.draw( camera, light ) }
+		gameObjects.forEach { it.draw( camera, *lights ) }
 
 		setMirrorTexture(rearViewCamera)
 		setRearViewTexture(camera)
