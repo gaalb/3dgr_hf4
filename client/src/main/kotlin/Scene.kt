@@ -175,7 +175,7 @@ class Scene(
 
 	// Rearview
 	lateinit var rearViewFramebuffer: Framebuffer
-	val rearViewGeometry = TexturedQuadGeometry(gl, Vec2(-0.25f, 0.5f), Vec2(0.25f, 1f), 0.00001f)
+	val rearViewGeometry = TexturedQuadGeometry(gl, Vec2(-0.3f, 0.4f), Vec2(0.3f, 1f), 0.00001f)
 	val fsRearView = Shader(gl, GL.FRAGMENT_SHADER, "rearview-fs.glsl")
 	val rearViewProgram = Program(gl, vsQuad, fsRearView)
 	val rearViewMaterial = Material(rearViewProgram)
