@@ -101,23 +101,6 @@ class Scene(
 		gameObjects += this
 	}
 
-	//PLANE
-	val planeTexture = Texture2D(gl, "media/sphere/sphere.jpg")
-	val planeMaterial = Material(gameObjectProgram).apply {
-		this["kd"]?.set(Vec3(0.9f, 0.9f, 0.9f))
-		this["ks"]?.set(Vec3(0.1f, 0.1f, 0.1f))
-		this["shininess"]?.set(8f)
-		this["diffuseTexture"]?.set(planeTexture)
-	}
-	val planeGeometry = TexturedQuadGeometry(gl)
-	val planeMesh = Mesh(planeMaterial, planeGeometry)
-	val plane = GameObject(planeMesh).apply {
-		scale.set(50f, 50f, 1f)
-		position.set(0f, -5f, 0f)
-		pitch = -PI.toFloat() / 2f
-		gameObjects += this
-	}
-
 	//LIGHT
 	val radius = 50f
 	val height = 7.5f
@@ -134,6 +117,31 @@ class Scene(
 		pitch = -0.4f
 	}
 
+	//Mirror
+	lateinit var mirrorFramebuffer: Framebuffer
+	val fsMirror = Shader(gl, GL.FRAGMENT_SHADER, "mirror-fs.glsl")
+	val mirrorProgram = Program(gl, vsTransform, fsMirror)
+	val planeMaterial = Material(mirrorProgram)
+	val planeGeometry = TexturedQuadGeometry(gl)
+	val planeMesh = Mesh(planeMaterial, planeGeometry)
+	val plane = GameObject(planeMesh).apply {
+		scale.set(50f, 50f, 1f)
+		position.set(0f, -5f, 0f)
+		pitch = -PI.toFloat() / 2f
+		gameObjects += this
+	}
+	val reflectionCamera = PerspectiveCamera(*Program.all)
+
+	fun updateReflectionCamera() {
+		reflectionCamera.position.set(
+			camera.position.x,
+			-camera.position.y + plane.position.y * 2f,
+			camera.position.z
+		)
+		reflectionCamera.pitch = PI.toFloat() / 2f // to be replaced with proper reflection
+		reflectionCamera.update()
+	}
+
 	val timeAtFirstFrame = Date().getTime()
 	var timeAtLastFrame = timeAtFirstFrame
 
@@ -147,7 +155,42 @@ class Scene(
 		gl.viewport(0, 0, canvas.width, canvas.height)
 		camera.setAspectRatio(canvas.width.toFloat() / canvas.height.toFloat())
 		defaultFramebuffer = DefaultFramebuffer(canvas.width, canvas.height)
-		//LABTODO: create and bind framebuffer resources
+
+		reflectionCamera.setAspectRatio(canvas.width.toFloat() / canvas.height.toFloat())
+		mirrorFramebuffer = Framebuffer(
+			gl,
+			targetCount = 1,
+			width = canvas.width,
+			height = canvas.height
+		)
+		planeMaterial["diffuseTexture"]?.set(mirrorFramebuffer.targets[0])
+	}
+
+	fun mirrorPass() {
+		mirrorFramebuffer.bind(gl)
+		gl.clearColor(0.0f, 0.0f, 0.0f, 1.0f)
+		gl.clearDepth(1.0f)
+		gl.clear(GL.COLOR_BUFFER_BIT or GL.DEPTH_BUFFER_BIT)
+		gl.disable(GL.DEPTH_TEST)
+		backgroundMesh.draw(reflectionCamera)
+		gl.enable(GL.DEPTH_TEST)
+		gameObjects.forEach { it.update() }
+		gameObjects.forEach {
+			if (it != plane) {
+				it.draw( reflectionCamera, light )
+			}
+		}
+	}
+
+	fun mainPass() {
+		defaultFramebuffer.bind(gl)
+		gl.clearColor(0.3f, 0.0f, 0.3f, 1.0f)
+		gl.clearDepth(1.0f)
+		gl.clear(GL.COLOR_BUFFER_BIT or GL.DEPTH_BUFFER_BIT)
+
+		backgroundMesh.draw(camera)
+		gameObjects.forEach { it.update() }
+		gameObjects.forEach { it.draw( camera, light ) }
 	}
 
 	fun update(gl: WebGL2RenderingContext, keysPressed: Set<String>) {
@@ -158,19 +201,15 @@ class Scene(
 		timeAtLastFrame = timeAtThisFrame
 
 		camera.move(dt, keysPressed)
-
-		// clear the screen
-		gl.clearColor(0.3f, 0.0f, 0.3f, 1.0f)
-		gl.clearDepth(1.0f)
-		gl.clear(GL.COLOR_BUFFER_BIT or GL.DEPTH_BUFFER_BIT)
+		updateReflectionCamera()
 
 		val lx = radius * cos(angularSpeed * t)
 		val lz = radius * sin(angularSpeed * t)
 		light.position.set(lx, height, lz)
 		light.direction.set((Vec3(0f, height, 0f) - light.position).normalize())
 
-		backgroundMesh.draw(camera)
-		gameObjects.forEach { it.update() }
-		gameObjects.forEach { it.draw( camera, light ) }
+		mirrorPass()
+		mainPass()
+
 	}
 }
