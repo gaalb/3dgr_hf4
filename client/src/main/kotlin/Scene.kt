@@ -133,12 +133,15 @@ class Scene(
 	val reflectionCamera = PerspectiveCamera(*Program.all)
 
 	fun updateReflectionCamera() {
-		reflectionCamera.position.set(
-			camera.position.x,
-			-camera.position.y + plane.position.y * 2f,
-			camera.position.z
-		)
-		reflectionCamera.pitch = PI.toFloat() / 2f // to be replaced with proper reflection
+		val y0 = plane.position.y
+		reflectionCamera.position.set(camera.position.x, 2f*y0 - camera.position.y, camera.position.z)
+		reflectionCamera.yaw   = camera.yaw
+		reflectionCamera.pitch = -camera.pitch
+		reflectionCamera.roll  = -camera.roll
+		reflectionCamera.fov = camera.fov
+		reflectionCamera.aspect = camera.aspect
+		reflectionCamera.nearPlane = camera.nearPlane
+		reflectionCamera.farPlane  = camera.farPlane
 		reflectionCamera.update()
 	}
 

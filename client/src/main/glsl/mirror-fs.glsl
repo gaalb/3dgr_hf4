@@ -13,12 +13,15 @@ uniform struct{
 } camera;
 
 uniform struct{
-    vec3 kd;
-    vec3 ks;
-    float shininess;
     sampler2D diffuseTexture;
 } material;
 
-void main(void) {
-    fragmentColor = vec4(texture(material.diffuseTexture, texCoord.xy).rgb, 1.0);
+void main() {
+    vec4 clip = worldPosition * camera.viewProjMatrix;
+    vec3 ndc  = clip.xyz / max(clip.w, 1e-6);
+    vec2 uv   = ndc.xy * 0.5 + 0.5;
+
+    uv.y = 1.0 - uv.y;
+
+    fragmentColor = vec4(texture(material.diffuseTexture, uv).rgb, 1.0);
 }
