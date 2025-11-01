@@ -21,6 +21,22 @@ class SubmeshGeometry(val gl : WebGL2RenderingContext, val jsonMesh : JsonMesh) 
       GL.STATIC_DRAW)
   }
 
+  val vertexTangentBuffer = gl.createBuffer()
+  init {
+  	gl.bindBuffer(GL.ARRAY_BUFFER, vertexTangentBuffer)
+    gl.bufferData(GL.ARRAY_BUFFER,
+      Float32Array( jsonMesh.tangents ),
+      GL.STATIC_DRAW)
+  }
+
+  val vertexBitangentBuffer = gl.createBuffer()
+  init {
+  	gl.bindBuffer(GL.ARRAY_BUFFER, vertexBitangentBuffer)
+    gl.bufferData(GL.ARRAY_BUFFER,
+      Float32Array( jsonMesh.bitangents ),
+      GL.STATIC_DRAW)
+  }
+
   val vertexTexCoordBuffer = gl.createBuffer()
   init{
     gl.bindBuffer(GL.ARRAY_BUFFER, vertexTexCoordBuffer)
@@ -61,9 +77,25 @@ class SubmeshGeometry(val gl : WebGL2RenderingContext, val jsonMesh : JsonMesh) 
       0, //< tightly packed
       0 //< data starts at array start
     )
-    gl.bindBuffer(GL.ARRAY_BUFFER, vertexTexCoordBuffer)
+    gl.bindBuffer(GL.ARRAY_BUFFER, vertexTangentBuffer)
     gl.enableVertexAttribArray(2)
     gl.vertexAttribPointer(2,
+      3, GL.FLOAT, //< three pieces of float
+      false, //< do not normalize (make unit length)
+      0, //< tightly packed
+      0 //< data starts at array start
+    )
+    gl.bindBuffer(GL.ARRAY_BUFFER, vertexBitangentBuffer)
+    gl.enableVertexAttribArray(3)
+    gl.vertexAttribPointer(3,
+      3, GL.FLOAT, //< three pieces of float
+      false, //< do not normalize (make unit length)
+      0, //< tightly packed
+      0 //< data starts at array start
+    )
+    gl.bindBuffer(GL.ARRAY_BUFFER, vertexTexCoordBuffer)
+    gl.enableVertexAttribArray(4)
+    gl.vertexAttribPointer(4,
       2, GL.FLOAT, //< two pieces of float
       false, //< do not normalize (make unit length)
       0, //< tightly packed

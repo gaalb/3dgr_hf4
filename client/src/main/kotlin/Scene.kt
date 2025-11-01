@@ -25,10 +25,13 @@ class Scene(
 	}
 	val backgroundMesh = Mesh(backgroundMaterial, quadGeometry)
 
-	val fsmaxBlinn = Shader(gl, GL.FRAGMENT_SHADER, "max-blinn-fs.glsl")
+	val fsNormalMapping = Shader(gl, GL.FRAGMENT_SHADER, "normal-map-fs.glsl")
 	val vsTransform = Shader(gl, GL.VERTEX_SHADER, "transform-vs.glsl")
-	val gameObjectProgram = Program(gl, vsTransform, fsmaxBlinn)
+	val gameObjectProgram = Program(gl, vsTransform, fsNormalMapping)
 	val gameObjects = ArrayList<GameObject>()
+
+	val slowpokeNormal = Texture2D(gl, "media/slowpoke/normal.jpg")
+	val chevyNormal = Texture2D(gl, "media/chevy/normal.jpg")
 
 	// Slowpoke
 	val slowpokeTexture = Texture2D(gl, "media/slowpoke/YadonDh.png")
@@ -38,12 +41,14 @@ class Scene(
 		this["ks"]?.set(Vec3(0.3f, 0.3f, 0.3f))
 		this["shininess"]?.set(30f)
 		this["diffuseTexture"]?.set(slowpokeTexture)
+		this["normalTexture"]?.set(slowpokeNormal)
 	}
 	val slowpokeEyeMaterial = Material(gameObjectProgram).apply {
 		this["kd"]?.set(Vec3(0.8f, 0.8f, 0.8f))
 		this["ks"]?.set(Vec3(0.3f, 0.3f, 0.3f))
 		this["shininess"]?.set(30f)
 		this["diffuseTexture"]?.set(slowpokeEyeTexture)
+		this["normalTexture"]?.set(slowpokeNormal)
 	}
 	val jsonLoader = JsonLoader()
 	val slowpokeGeometries = jsonLoader.loadGeometries(
@@ -71,6 +76,7 @@ class Scene(
 		this["ks"]?.set(Vec3(0.3f, 0.3f, 0.3f))
 		this["shininess"]?.set(30f)
 		this["diffuseTexture"]?.set(carTexture)
+		this["normalTexture"]?.set(chevyNormal)
 	}
 	val chassisGeometry = jsonLoader.loadGeometries(gl,"media/chevy/chassis.json")[0]
 	val wheelGeometry = jsonLoader.loadGeometries(gl,"media/chevy/wheel.json")[0]
@@ -107,7 +113,7 @@ class Scene(
 	val light = Spotlight().apply {
 		position.set(radius, 10f, 0f)
 		direction.set(-2f, 0f, 0f).normalize()
-		powerDensity.set(2000f, 2000f, 2000f)
+		powerDensity.set(2500f, 2500f, 2500f)
 	}
 
 	// CAMERA

@@ -9,7 +9,9 @@ data class JsonMesh(
 	val vertices : Array<Float>,
 	val normals : Array<Float>,
 	val texturecoords : Array<Array<Float>>,
-	val faces : Array<Array<Short>>)
+	val faces : Array<Array<Short>>,
+  val tangents: Array<Float>,
+  val bitangents: Array<Float>)
 
 @Serializable
 data class JsonModel(

@@ -1,9 +1,9 @@
 #version 300 es
-in vec4 vertexPosition;
-in vec4 vertexTexCoord;
-in vec4 vertexNormal;
-in vec4 vertexTangent;
-in vec4 vertexBitangent;
+layout(location = 0) in vec4 vertexPosition;
+layout(location = 1) in vec4 vertexNormal;
+layout(location = 2) in vec4 vertexTangent;
+layout(location = 3) in vec4 vertexBitangent;
+layout(location = 4) in vec4 vertexTexCoord;
 out vec4 texCoord; // passed to FS
 out vec4 worldPosition;
 out vec4 worldNormal;
@@ -26,6 +26,6 @@ void main(void) {
 
   worldNormal = gameObject.modelMatrixInverse * vec4(vertexNormal.xyz, 0);
   worldTangent = vec4(vertexTangent.xyz, 0) * gameObject.modelMatrix;
-//  worldBitangent = vec4(vertexBitangent.xyz, 0) * gameObject.modelMatrix;
+  worldBitangent = vec4(vertexBitangent.xyz, 0) * gameObject.modelMatrix;
   texCoord = vertexTexCoord;
 }
